@@ -222,10 +222,17 @@ async fn attaches_reasoning_to_previous_assistant() {
     ])
     .await;
     let messages = messages_from(&body);
-    let assistant = first_assistant(&messages);
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
 
-    assert_eq!(assistant["content"], Value::String("a1".into()));
-    assert_eq!(assistant["reasoning"], Value::String("rA".into()));
+    assert_eq!(assistant_messages.len(), 2);
+    assert_eq!(assistant_messages[0]["content"], Value::String("a1".into()));
+    assert_eq!(
+        assistant_messages[1]["thinking"],
+        Value::String("rA".into())
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -244,10 +251,24 @@ async fn attaches_reasoning_to_function_call_anchor() {
     ])
     .await;
     let messages = messages_from(&body);
-    let assistant = first_assistant(&messages);
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
 
-    assert_eq!(assistant["reasoning"], Value::String("rFunc".into()));
-    let tool_calls = match assistant["tool_calls"].as_array() {
+    assert!(assistant_messages.len() >= 2);
+    assert_eq!(
+        assistant_messages[0]["thinking"],
+        Value::String("rFunc".into())
+    );
+    assert!(assistant_messages[0].get("tool_calls").is_none());
+
+    let tool_anchor = assistant_messages
+        .iter()
+        .find(|msg| msg.get("tool_calls").is_some())
+        .expect("tool call message missing");
+
+    let tool_calls = match tool_anchor["tool_calls"].as_array() {
         Some(arr) => arr,
         None => panic!("tool call list missing"),
     };
@@ -271,11 +292,25 @@ async fn attaches_reasoning_to_local_shell_call() {
     ])
     .await;
     let messages = messages_from(&body);
-    let assistant = first_assistant(&messages);
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
 
-    assert_eq!(assistant["reasoning"], Value::String("rShell".into()));
+    assert!(assistant_messages.len() >= 2);
     assert_eq!(
-        assistant["tool_calls"][0]["type"],
+        assistant_messages[0]["thinking"],
+        Value::String("rShell".into())
+    );
+    assert!(assistant_messages[0].get("tool_calls").is_none());
+
+    let tool_anchor = assistant_messages
+        .iter()
+        .find(|msg| msg.get("tool_calls").is_some())
+        .expect("tool call message missing");
+
+    assert_eq!(
+        tool_anchor["tool_calls"][0]["type"],
         Value::String("local_shell_call".into())
     );
 }
@@ -296,7 +331,20 @@ async fn drops_reasoning_when_last_role_is_user() {
     ])
     .await;
     let messages = messages_from(&body);
-    assert!(messages.iter().all(|msg| msg.get("reasoning").is_none()));
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
+
+    assert_eq!(assistant_messages.len(), 2);
+    assert_eq!(
+        assistant_messages[0]["content"],
+        Value::String("aPrev".into())
+    );
+    assert_eq!(
+        assistant_messages[1]["thinking"],
+        Value::String("rHist".into())
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -316,7 +364,17 @@ async fn ignores_reasoning_before_last_user() {
     ])
     .await;
     let messages = messages_from(&body);
-    assert!(messages.iter().all(|msg| msg.get("reasoning").is_none()));
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
+
+    assert_eq!(assistant_messages.len(), 2);
+    assert_eq!(assistant_messages[0]["content"], Value::String("a1".into()));
+    assert_eq!(
+        assistant_messages[1]["thinking"],
+        Value::String("rAfterU1".into())
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -336,8 +394,13 @@ async fn skips_empty_reasoning_segments() {
     ])
     .await;
     let messages = messages_from(&body);
-    let assistant = first_assistant(&messages);
-    assert!(assistant.get("reasoning").is_none());
+    let assistant_messages: Vec<_> = messages
+        .iter()
+        .filter(|msg| msg["role"] == "assistant")
+        .collect();
+
+    assert_eq!(assistant_messages.len(), 1);
+    assert_eq!(assistant_messages[0]["content"], Value::String("a1".into()));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
