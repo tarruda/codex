@@ -131,7 +131,7 @@ pub(crate) async fn stream_chat_completions(
                     continue;
                 }
 
-                let msg = json!({"role": "assistant", "thinking": text.clone()});
+                let msg = json!({"role": "assistant", "reasoning_content": text.clone()});
 
                 if let Some(prev) = &last_assistant_text
                     && prev == &text

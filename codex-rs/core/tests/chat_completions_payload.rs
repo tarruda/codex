@@ -230,7 +230,7 @@ async fn attaches_reasoning_to_previous_assistant() {
     assert_eq!(assistant_messages.len(), 2);
     assert_eq!(assistant_messages[0]["content"], Value::String("a1".into()));
     assert_eq!(
-        assistant_messages[1]["thinking"],
+        assistant_messages[1]["reasoning_content"],
         Value::String("rA".into())
     );
 }
@@ -258,7 +258,7 @@ async fn attaches_reasoning_to_function_call_anchor() {
 
     assert!(assistant_messages.len() >= 2);
     assert_eq!(
-        assistant_messages[0]["thinking"],
+        assistant_messages[0]["reasoning_content"],
         Value::String("rFunc".into())
     );
     assert!(assistant_messages[0].get("tool_calls").is_none());
@@ -299,7 +299,7 @@ async fn attaches_reasoning_to_local_shell_call() {
 
     assert!(assistant_messages.len() >= 2);
     assert_eq!(
-        assistant_messages[0]["thinking"],
+        assistant_messages[0]["reasoning_content"],
         Value::String("rShell".into())
     );
     assert!(assistant_messages[0].get("tool_calls").is_none());
@@ -342,7 +342,7 @@ async fn drops_reasoning_when_last_role_is_user() {
         Value::String("aPrev".into())
     );
     assert_eq!(
-        assistant_messages[1]["thinking"],
+        assistant_messages[1]["reasoning_content"],
         Value::String("rHist".into())
     );
 }
@@ -372,7 +372,7 @@ async fn ignores_reasoning_before_last_user() {
     assert_eq!(assistant_messages.len(), 2);
     assert_eq!(assistant_messages[0]["content"], Value::String("a1".into()));
     assert_eq!(
-        assistant_messages[1]["thinking"],
+        assistant_messages[1]["reasoning_content"],
         Value::String("rAfterU1".into())
     );
 }
